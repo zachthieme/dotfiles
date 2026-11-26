@@ -37,6 +37,15 @@ in {
       ++ pkgs.lib.optionals isLinux [
         helix # Darwin installs at system level
         vault # Darwin installs at system level
+      ]
+      ++ pkgs.lib.optionals (!isLinux) [
+        # GNU `timeout` alone, unprefixed — vetinari runs every gate under it and
+        # macOS ships none. Not all of coreutils: GNU `date` would shadow the BSD
+        # one, and review.fish relies on BSD `date -v`.
+        (pkgs.runCommand "gnu-timeout" {} ''
+          mkdir -p $out/bin
+          ln -s ${pkgs.coreutils}/bin/timeout $out/bin/timeout
+        '')
       ];
 
     # Development tools - compilers, LSPs, formatters
