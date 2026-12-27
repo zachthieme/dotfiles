@@ -61,6 +61,10 @@
     claude-code = {
       url = "github:sadjow/claude-code-nix";
       inputs.nixpkgs.follows = "nixpkgs";
+      # Upstream uses this input only for x86_64-darwin, which nixpkgs dropped
+      # in 26.11. No Intel Mac in hosts/definitions.nix, so point it at our pin
+      # rather than lock a second nixpkgs; drop this line if one is ever added.
+      inputs.nixpkgs-darwin.follows = "nixpkgs";
       inputs.systems.follows = "systems";
     };
 

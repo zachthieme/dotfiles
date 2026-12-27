@@ -18,6 +18,13 @@
 in {
   home.file.".local/share/claude-marketplace".source = ../../claude;
 
+  # The claude-code wrapper already sets DISABLE_AUTOUPDATER=1, so the Nix
+  # binary never self-updates. Set it session-wide so any *other* claude (the
+  # native installer, or one launched from a shell) can't self-update into
+  # ~/.local/bin either — home.sessionPath puts that ahead of the profile, so
+  # a native install silently shadows the Nix one.
+  home.sessionVariables.DISABLE_AUTOUPDATER = "1";
+
   # Only where a `claude` binary exists: claude-code comes from the home
   # context's packages, but a host may also have it from the native installer
   # or Homebrew — or not at all, in which case this is a no-op. Installs are
