@@ -10,8 +10,9 @@
       trusted = true;
     }
   ];
-  # Kubernetes/Talos tooling — Homebrew rather than nixpkgs because these track
-  # cluster-side versions and siderolabs ships no nixpkgs package.
+  # Kubernetes/Talos tooling — Homebrew rather than nixpkgs because nixpkgs lags
+  # on kubectl, omnictl and talosctl (checked 2026-12-26). k9s is current there,
+  # so it comes from Nix: see contexts/home-manager/home.nix.
   homebrew.brews = [
     "cilium-cli"
     "helm"

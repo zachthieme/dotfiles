@@ -4,6 +4,12 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 
+    # Newer nixpkgs used for k9s alone (see customOverlays), so k9s can be
+    # current without bumping the main pin and rebuilding everything. Once
+    # `install.sh -f` brings the main pin to k9s >= 0.60.0, drop this input and
+    # its overlay.
+    nixpkgs-k9s.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+
     # Shared plumbing. Every tool input below pins its own copy of flake-utils
     # (and flake-utils its own nix-systems), which meant five identical
     # `systems` nodes in flake.lock and five churn lines on every update.
@@ -74,6 +80,7 @@
   outputs = {
     self,
     nixpkgs,
+    nixpkgs-k9s,
     nix-darwin,
     home-manager,
     catppuccin,
@@ -98,6 +105,9 @@
       (mkOverlay "pike" pike)
       (mkOverlay "tick" tick)
       (mkOverlay "wen" wen)
+      (final: _prev: {
+        inherit (nixpkgs-k9s.legacyPackages.${final.stdenv.hostPlatform.system}) k9s;
+      })
     ];
     hostData = import ./hosts/definitions.nix {inherit lib helpers;};
     mkDarwinConfig = import ./builders/darwin.nix {
@@ -142,7 +152,7 @@
             # bare remotes with an explicit `-b main`, so they don't depend on
             # the runner's git config.
             export JJ_USER=nix-check JJ_EMAIL=check@example.invalid
-            fish -n ${./config/fish/functions}/*.fish ${./config/fish/functions}/darwin/*.fish
+            fish -n ${./config/fish/functions}/*.fish ${./config/fish/functions}/darwin/*.fish ${./config/fish/conf.d}/*.fish
             fish -C "set -p fish_function_path ${./config/fish/functions}" -c notes-test
             touch $out
           '';
