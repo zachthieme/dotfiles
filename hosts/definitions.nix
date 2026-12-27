@@ -77,7 +77,7 @@
   rawHosts = {
     "cortex" = {
       system = "aarch64-darwin";
-      sshPublicKey = null;
+      sshPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE/CfkhBi12be3bZ0L0fV+mk2Au/M+V5r2Mo+jDeQneU zach@cortex";
     };
     "MacMini" = {
       system = "aarch64-darwin";
@@ -96,28 +96,28 @@
     };
     "prod" = {
       system = "x86_64-linux";
-      sshPublicKey = null;
+      sshPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPVUpDapb6r7dzMIbZgJGTip4mfYprp6dugJEmX9fb+t zach@prod";
       allowFlakeUpdate = false;
     };
     "dev" = {
       system = "x86_64-linux";
-      sshPublicKey = null;
+      sshPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOJSxoTxg6xKlclHTQLI7PrxB1ttxHkwJ5Hu93Ndovxx zach@dev";
     };
     "util" = {
       system = "x86_64-linux";
-      sshPublicKey = null;
+      sshPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKZ+Vew2Q8hRK/78HGTOYuCfSX/rFsiSnRU7lq/sfjCY zach@util";
     };
     "claude" = {
       system = "x86_64-linux";
-      sshPublicKey = null;
+      sshPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFQ6h2oKGMb/JcDgyGWLFxodKbkowliqeT4ybw24epq3 zach@claude";
     };
     "omarchy" = {
       system = "x86_64-linux";
-      sshPublicKey = null;
+      sshPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOpObx836qcRYbuzuuqa85anQIaujQJOUigSaMLxiTHR zach@omarchy";
     };
     "pi5" = {
       system = "aarch64-linux";
-      sshPublicKey = null;
+      sshPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKQqlhcIWxL3U6Y26ni29CWpqOkti5MxQWfioK5CZsYk zach@pi5";
       packageProfile = "core";
       gui = false;
     };
