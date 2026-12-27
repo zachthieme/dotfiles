@@ -2,8 +2,10 @@
   lib,
   helpers,
 }: let
-  # Required fields for each host definition
-  requiredFields = ["system"];
+  # Required fields for each host definition. sshPublicKey is required (but may
+  # be null) so a new host can't be added without deciding on its key: every
+  # non-null key is authorized for login on every host (see authorizedKeys).
+  requiredFields = ["system" "sshPublicKey"];
 
   # Defaults applied to every host (any field can be overridden per-host)
   hostDefaults = {
@@ -46,6 +48,10 @@
     profile = host.packageProfile or "full";
     validProfile = builtins.elem profile validProfiles;
     validSystem = builtins.elem (host.system or null) validSystems;
+    # Catch a pasted private key, fingerprint or file path; a public key line
+    # starts with its algorithm ("ssh-ed25519 AAAA...")
+    key = host.sshPublicKey or null;
+    validKey = key == null || builtins.match "(ssh-|ecdsa-|sk-).+ .+" key != null;
   in
     if hasMissing
     then throw "Host '${name}' is missing required fields: ${builtins.concatStringsSep ", " missingFields}"
@@ -53,6 +59,8 @@
     then throw "Host '${name}' has invalid system '${toString host.system}'. Valid values: ${builtins.concatStringsSep ", " validSystems}"
     else if !validProfile
     then throw "Host '${name}' has invalid packageProfile '${profile}'. Valid values: ${builtins.concatStringsSep ", " validProfiles}"
+    else if !validKey
+    then throw "Host '${name}' has an invalid sshPublicKey: expected the one-line contents of a .pub file (e.g. 'ssh-ed25519 AAAA... user@host') or null"
     else
       hostDefaults
       // host
@@ -69,9 +77,11 @@
   rawHosts = {
     "cortex" = {
       system = "aarch64-darwin";
+      sshPublicKey = null;
     };
     "MacMini" = {
       system = "aarch64-darwin";
+      sshPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMeqdteh9gtIk93QHV7HkAolw5w82DSiOhq04R46uQIA zach@MacMini";
       # Homebrew rather than nixpkgs: the formula ships the same signed binaries
       # and launch daemon Tailscale distributes, so the CLI stays in step with
       # the tailscaled it talks to.
@@ -80,44 +90,54 @@
     };
     "zthieme34911" = {
       system = "aarch64-darwin";
+      sshPublicKey = null;
       user = "zthieme";
       isWork = true;
     };
     "prod" = {
       system = "x86_64-linux";
+      sshPublicKey = null;
       allowFlakeUpdate = false;
     };
     "dev" = {
       system = "x86_64-linux";
+      sshPublicKey = null;
     };
     "util" = {
       system = "x86_64-linux";
+      sshPublicKey = null;
     };
     "claude" = {
       system = "x86_64-linux";
+      sshPublicKey = null;
     };
     "omarchy" = {
       system = "x86_64-linux";
+      sshPublicKey = null;
     };
     "pi5" = {
       system = "aarch64-linux";
+      sshPublicKey = null;
       packageProfile = "core";
       gui = false;
     };
     "pi-nomad1" = {
       system = "aarch64-linux";
+      sshPublicKey = null;
       packageProfile = "core";
       allowFlakeUpdate = false;
       gui = false;
     };
     "pi-nomad2" = {
       system = "aarch64-linux";
+      sshPublicKey = null;
       packageProfile = "core";
       allowFlakeUpdate = false;
       gui = false;
     };
     "pi-nomad3" = {
       system = "aarch64-linux";
+      sshPublicKey = null;
       packageProfile = "core";
       allowFlakeUpdate = false;
       gui = false;
@@ -132,6 +152,9 @@
   isLinux = host: helpers.isLinux host.system;
 in {
   inherit hosts;
+  # Every host's public key, authorized on every host: any nix-managed machine
+  # can SSH into any other. Hosts with sshPublicKey = null contribute nothing.
+  authorizedKeys = lib.filter (k: k != null) (lib.mapAttrsToList (_: h: h.sshPublicKey) hosts);
   darwinHosts = lib.filterAttrs (_: host: isDarwin host) hosts;
   linuxHosts = lib.filterAttrs (_: host: isLinux host) hosts;
 }

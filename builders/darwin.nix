@@ -4,6 +4,7 @@
   catppuccin,
   helpers,
   customOverlays,
+  authorizedKeys,
 }: hostname: host @ {
   # All fields are guaranteed by validateHost in hosts/definitions.nix —
   # defaults live there, not here
@@ -42,6 +43,10 @@ in
         # onActivation.cleanup = "uninstall" means anything absent from the
         # union is removed, so this is the only place to declare a one-host brew.
         homebrew.brews = host.brews;
+        # Every nix host's key (hosts/definitions.nix). nix-darwin writes these
+        # to /etc/ssh/nix_authorized_keys.d/<user>, which sshd reads in addition
+        # to ~/.ssh/authorized_keys — hand-added keys there keep working.
+        users.users.${user}.openssh.authorizedKeys.keys = authorizedKeys;
       }
       home-manager.darwinModules.home-manager
       {

@@ -114,13 +114,13 @@
       })
     ];
     hostData = import ./hosts/definitions.nix {inherit lib helpers;};
+    inherit (hostData) authorizedKeys hosts darwinHosts linuxHosts;
     mkDarwinConfig = import ./builders/darwin.nix {
-      inherit nix-darwin home-manager catppuccin helpers customOverlays;
+      inherit nix-darwin home-manager catppuccin helpers customOverlays authorizedKeys;
     };
     mkHomeConfig = import ./builders/home-manager.nix {
-      inherit home-manager nixpkgs catppuccin helpers customOverlays;
+      inherit home-manager nixpkgs catppuccin helpers customOverlays authorizedKeys;
     };
-    inherit (hostData) hosts darwinHosts linuxHosts;
     darwinConfigs = builtins.mapAttrs mkDarwinConfig darwinHosts;
     linuxConfigs = builtins.mapAttrs mkHomeConfig linuxHosts;
   in {

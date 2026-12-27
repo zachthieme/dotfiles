@@ -4,6 +4,7 @@
   catppuccin,
   helpers,
   customOverlays,
+  authorizedKeys,
 }: hostname: host @ {
   # All fields are guaranteed by validateHost in hosts/definitions.nix —
   # defaults live there, not here
@@ -29,5 +30,7 @@ in
       # Per-host user wiring (username, homeDirectory, packages, vcs,
       # packageProfile) — shared with builders/darwin.nix
       (helpers.mkUserModule host)
+      # Every nix host's key; written into ~/.ssh/authorized_keys by ssh.nix
+      {dotfiles.ssh.authorizedKeys = authorizedKeys;}
     ];
   }

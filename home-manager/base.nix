@@ -64,6 +64,11 @@ in {
     # sccache backs cross-project rustc caching. It is an option rather than a
     # literal because containers bind-mount this exact path, so the host and
     # every container must agree on it — see the mount recipe in CLAUDE.md.
+    ssh.authorizedKeys = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [];
+      description = "Public keys allowed to SSH in as this user. Set by builders/home-manager.nix from hosts/definitions.nix; applied on Linux only (nix-darwin handles macOS at the system level).";
+    };
     sccacheDir = lib.mkOption {
       type = lib.types.str;
       default = "${config.home.homeDirectory}/.cache/sccache";

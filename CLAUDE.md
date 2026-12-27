@@ -110,6 +110,7 @@ All host metadata lives in `hosts/definitions.nix`:
 {
   "cortex" = {
     system = "aarch64-darwin";
+    sshPublicKey = "ssh-ed25519 AAAA... zach@cortex";  # Required; null until the host has a key
     # user = "zach";  # Optional: defaults to "zach"
     # isWork = false;  # Optional: defaults to false
     # packages = [ ];  # Optional: host-specific packages (defaults to [ ])
@@ -123,7 +124,9 @@ All host metadata lives in `hosts/definitions.nix`:
 }
 ```
 
-**Required fields**: `system` (validated at eval time - missing fields cause build failure)
+**Required fields** (validated at eval time - missing fields cause build failure):
+- `system`
+- `sshPublicKey`: the host's user public key (one line of `~/.ssh/id_ed25519.pub`), or `null`. Every non-null key is authorized on every host, so any nix machine can SSH into any other. Required-but-nullable so adding a host forces the decision. See "SSH Authorized Keys" below.
 
 **Optional fields** (defaults applied by `validateHost`):
 - `user`: Username (default: `"zach"`)
@@ -194,6 +197,15 @@ On hosts with `transcribeVoiceMemos = true` (MacMini only), a launchd agent turn
 - **Full Disk Access goes to `/bin/bash`, and only bash may open container files.** Measured under launchd, not assumed: TCC judges the binary that opens a file; children do *not* inherit the job's grant (a Nix `ls` under granted bash was denied); and the grant only counts for the binary launchd spawned (through `/bin/sh -c "exec /bin/bash …"` even bash was denied). So the plist is exactly `/bin/bash <store path>` — which is why the agent is nix-darwin's: Home Manager's `launchd.agents` always wraps in `/bin/sh -c "/bin/wait4path … && exec …"`. The script does every open in the container itself (globs, `<` redirects) and the Nix tools only see copies; metadata (`stat`, `date -r`) isn't gated. Consequences: the script must stay **bash 3.2 compatible** (no `mapfile`, `declare -A`, `${var,,}`), and must not hand a container path to any tool. Test under launchd, not a terminal (terminals have their own grant): `launchctl submit -l test -- /bin/bash <script>`, then `launchctl remove test`. Tradeoff: any launchd job that runs as you and starts `/bin/bash` also gets Full Disk Access.
 - **Log**: `~/Library/Logs/transcribe-memos.log`. Run by hand with `transcribe-memos`, or trigger the agent with `launchctl kickstart gui/$(id -u)/org.nixos.transcribe-memos`.
 - **Disable**: set `transcribeVoiceMemos = false` (or remove the line) and rebuild. nix-darwin unloads the agent and removes its plist. Transcripts, the log, and `~/.local/state/transcribe-memos/` stay; delete them by hand if you want. Also remove `/bin/bash` from Full Disk Access if nothing else needs it. The model stays in the store until the next GC.
+
+### SSH Authorized Keys
+
+`hosts/definitions.nix` exports `authorizedKeys` (every host's non-null `sshPublicKey`); the flake passes it to both builders. Both paths are additive — keys added by hand keep working:
+
+- **macOS**: `builders/darwin.nix` sets `users.users.<user>.openssh.authorizedKeys.keys`. nix-darwin writes `/etc/ssh/nix_authorized_keys.d/<user>`, which sshd reads alongside `~/.ssh/authorized_keys`. Remote Login must be on (`services.openssh.enable`, home context).
+- **Linux**: `home-manager/programs/ssh.nix` rewrites a marked `# BEGIN dotfiles` … `# END dotfiles` block inside a real `~/.ssh/authorized_keys` (mode 600) at activation. Not a `home.file` symlink: sshd's StrictModes rejects key files reached through the group-writable `/nix/store`. Lines outside the block are preserved.
+
+Add a machine's key: `cat ~/.ssh/id_ed25519.pub` on it (`ssh-keygen -t ed25519` first if missing), paste into its `sshPublicKey`, commit, then rebuild every host that should accept it. Revoke: set it back to `null` and rebuild.
 
 ### Application Configs
 
@@ -300,6 +312,7 @@ body = ''
    ```nix
    "newhostname" = {
      system = "aarch64-darwin";  # or x86_64-linux, aarch64-linux
+     sshPublicKey = null;        # required: the host's ~/.ssh/id_ed25519.pub, or null
      # Only override the defaults you need:
      # user = "username";        # default: "zach"
      # isWork = true;            # default: false
@@ -307,7 +320,8 @@ body = ''
    };
    ```
 2. Hostname must match the machine's actual hostname
-3. Run `./install.sh` or the appropriate rebuild command
+3. Set `sshPublicKey` to the machine's public key (or `null` until it has one)
+4. Run `./install.sh` or the appropriate rebuild command
 
 ## Adding Software
 
