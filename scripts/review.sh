@@ -18,13 +18,13 @@
 # Exit code (ratchet): 0 when the set of failing criteria matches
 # scripts/review-baseline.txt exactly. Non-zero on a REGRESSION (a new fail not
 # in the baseline) or a STALE baseline entry (a baselined criterion that now
-# passes — tighten it). This lets CI gate on "don't backslide" without requiring
+# passes — tighten it). This gates on "don't backslide" without requiring
 # the whole accepted backlog fixed first. --strict ignores the baseline.
 #
 # Keep in sync with docs/review-rubric.md — same rubric version (see RUBRIC_VER).
 set -uo pipefail
 
-RUBRIC_VER="1.7"
+RUBRIC_VER="1.8"
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 
 BASELINE=scripts/review-baseline.txt
@@ -57,8 +57,6 @@ assert() { local id=$1 label=$2; shift 2; if "$@" >/dev/null 2>&1; then pass "$i
 # refute <id> <label> <cmd...> — pass if cmd FAILS (i.e. the bad pattern is absent)
 refute() { local id=$1 label=$2; shift 2; if "$@" >/dev/null 2>&1; then fail "$id" "$label"; else pass "$id" "$label"; fi; }
 
-WF=.github/workflows/check.yml
-
 printf '%sRepository review — automated criteria (rubric v%s)%s\n' "$c_bold" "$RUBRIC_VER" "$c_off"
 
 # ── 1. Bootstrap & lifecycle ──
@@ -85,17 +83,12 @@ hdr "2. Correctness & evaluation gate"
 # before commit, not only when a rebuild breaks. File check — fast/deterministic.
 assert 2.1 "local eval gate exists (check-eval.sh)" test -x scripts/check-eval.sh
 # 2.2 — broken configs can't silently reach a prod-like host. Satisfied by the
-# local eval gate OR CI. Cloud-CI-on-push is NOT required: a single maintainer
-# who rebuilds locally is covered by the eval gate + allowFlakeUpdate pinning.
-if [[ -x scripts/check-eval.sh ]] || grep -qE '^[[:space:]]*push:' "$WF"; then
-  pass 2.2 "a gate blocks broken configs pre-merge (local or CI)"
-else
-  fail 2.2 "a gate blocks broken configs pre-merge"
-fi
+# local eval gate; a single maintainer who rebuilds locally is covered by it
+# plus allowFlakeUpdate pinning. This repo has no remote CI, by choice.
+assert 2.2 "a local gate blocks broken configs" test -x scripts/check-eval.sh
 judged 2.3 "no dead/self-contradicting config"
 judged 2.4 "mkIf/mkDefault precedence correct"
 assert 2.5 "vcs override merges (not clobbers)" grep -q 'defaultVcs //' hosts/definitions.nix
-assert 2.6 "CI eval loops fail closed (pipefail)" grep -q 'pipefail' "$WF"
 
 # ── 3. Architecture & DRY ──
 hdr "3. Architecture & DRY"
@@ -126,8 +119,8 @@ else
 fi
 assert 4.2 "heavy GUI module (ghostty) gated on dotfiles.gui" grep -q 'config.dotfiles.gui' home-manager/programs/ghostty.nix
 
-# ── 5. Testing & CI coverage ──
-hdr "5. Testing & CI coverage"
+# ── 5. Testing coverage ──
+hdr "5. Testing coverage"
 NT=config/fish/functions/notes-test.fish
 # 5.1 — principle, not a fixed list: DISCOVER every function that writes file
 # content or rewrites VCS, then require each to be referenced by the suite. A
@@ -151,7 +144,6 @@ if grep -qE 'install.sh (--help|-h)|install-(test|smoke)|bats' flake.nix 2>/dev/
 else
   fail 5.4 "installer has runtime coverage (not just lint)"
 fi
-assert 5.5 "CI builds (not just evals) a host" grep -q 'nix build' "$WF"
 
 # ── 6. Security & secrets ──
 hdr "6. Security & secrets"
@@ -164,13 +156,7 @@ else
   pass 6.2 "no predictable /tmp rendezvous paths"
 fi
 judged 6.3 "no unsanitized data spliced into shells/evals"
-# 6.4 — principle: third-party actions pinned to an IMMUTABLE ref (vN tag or
-# 40-hex SHA), not any mutable branch. Catches @main/@master/@<branch>, not one.
-if grep -ohE 'uses: [^@]+@[^[:space:]]+' "$WF" 2>/dev/null | grep -qvE '@v[0-9]|@[0-9a-f]{40}$'; then
-  fail 6.4 "CI action(s) on a mutable ref (not vN/SHA)"
-else
-  pass 6.4 "CI actions pinned to immutable refs"
-fi
+judged 6.4 "remote code pinned to immutable refs, downloads TLS-forced"
 judged 6.5 "privilege grants (trusted-users) consented"
 
 # ── 7. Maintainability & docs ──

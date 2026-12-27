@@ -1,6 +1,6 @@
 # Repository Review Rubric
 
-**Rubric version: 1.7** — bump this on ANY change to a criterion, its weight, or
+**Rubric version: 1.8** — bump this on ANY change to a criterion, its weight, or
 the scoring rules, and record the version in each Score-history entry (scores
 under different versions are not directly comparable). The executable checker
 (`scripts/review.sh`) carries the same `RUBRIC_VER` and must move in lockstep.
@@ -23,6 +23,8 @@ also traverses the darwin IFD) and fixed the `vcs` partial-override clobber.
 v1.7 extended the docs criteria to cover README as well as CLAUDE.md: 7.1 now
 verifies function names in *both* files resolve, and a new judged 7.4 covers
 behavioural doc freshness (a stale *description*, which a grep can't catch).
+v1.8 removed remote CI from the repo and with it the CI-only criteria (2.6 eval
+loops, 5.5 host build); 6.4 is now judged, covering installer downloads only.
 
 A pinned, reproducible scoring rubric for principal-level reviews of this repo.
 
@@ -143,7 +145,7 @@ of its average. Gates express both.
 | 2 | Correctness & evaluation gate| 20%    |
 | 3 | Architecture & DRY           | 15%    |
 | 4 | Abstraction integrity        | 10%    |
-| 5 | Testing & CI coverage        | 15%    |
+| 5 | Testing coverage             | 15%    |
 | 6 | Security & secrets           | 10%    |
 | 7 | Maintainability & docs       | 5%     |
 
@@ -154,8 +156,8 @@ thing to test. Categories 1–2 are 45% of the grade for that reason.
 
 Each criterion states a **general principle**, not the one bug that motivated
 it — specific findings appear only as *examples*. A criterion that hardcodes
-"no `@main`" or "no function `fifc`" is a regression checklist that stops
-discriminating the moment it's fixed; a principle ("actions pinned to an
+"no function `fifc`" is a regression checklist that stops
+discriminating the moment it's fixed; a principle ("remote code pinned to an
 immutable ref") keeps measuring health as the repo evolves and catches the next
 instance of the same class. Verification-method tags: **[auto]** =
 `scripts/review.sh` checks it mechanically (and generally — it detects the class,
@@ -184,12 +186,11 @@ these; only execution can. This is the category round 4 found broken.
 
 | Criterion | Weight | How to verify |
 |-----------|--------|---------------|
-| A local gate forces evaluation of host configs | 3 | [auto] `scripts/check-eval.sh` evaluates every same-system host, so a module-level typo fails **locally** in ~1 min before commit. Local infra, not cloud CI. (Not a `nix flake check` derivation — that also drags in the darwin IFD and runs >7 min, too slow to actually use.) |
-| Broken configs can't silently reach a prod-like host | 2 | [auto] Some gate catches a bad config before it lands on prod/nomad hosts — the local eval gate, a pre-push hook, **or** CI. Cloud-CI-on-push is explicitly **not** required: a single maintainer who rebuilds locally is covered by the eval gate plus `allowFlakeUpdate` lock-pinning. |
+| A local gate forces evaluation of host configs | 3 | [auto] `scripts/check-eval.sh` evaluates every same-system host, so a module-level typo fails **locally** in ~1 min before commit. (Not a `nix flake check` derivation — that also drags in the darwin IFD and runs >7 min, too slow to actually use.) |
+| Broken configs can't silently reach a prod-like host | 2 | [auto] Some gate catches a bad config before it lands on prod/nomad hosts — the local eval gate or a pre-push hook. Remote CI is deliberately absent: a single maintainer who rebuilds locally is covered by the eval gate plus `allowFlakeUpdate` lock-pinning. |
 | No dead or self-contradicting config | 2 | [judged] No options set that the platform silently ignores (example: `nix.*` under `nix.enable = false`); comments match behaviour. |
 | `lib.mkIf`/`mkDefault`/merge precedence is correct | 2 | [judged] No override that silently loses to a default; conditionals gate on the intended condition. |
 | Host validation rejects malformed input | 2 | [auto] A partial `vcs` override merges rather than clobbers (and, ideally, unknown fields and bad system/profile throw with actionable messages). |
-| CI eval loops fail closed | 1 | [auto] `nix eval \| jq` loops abort on failure (`pipefail`), not silently iterate zero hosts. |
 
 ### 3. Architecture & DRY (15%)
 
@@ -210,15 +211,14 @@ Abstractions must deliver what they claim, measurably.
 | Heavy/GUI modules gate their `config`, not just `home.packages` | 2 | [auto] Heavy or graphical program modules (e.g. ghostty) guard their `config` on the relevant flag (`dotfiles.gui`), so removing a host from that flag drops the closure. |
 | Overlaid inputs provide packages for every target system | 1 | [auto] Each `input.packages.${system}.default` referenced resolves for aarch64-linux (Pi) and both darwins — verify by evaluating a Pi host's package list. |
 
-### 5. Testing & CI coverage (15%)
+### 5. Testing coverage (15%)
 
 | Criterion | Weight | How to verify |
 |-----------|--------|---------------|
 | State-mutating functions are exercised by tests | 3 | [auto] Every function that writes file content or rewrites VCS — **discovered dynamically, not a fixed list** — is referenced by the suite. A new untested mutator fails this on its own. |
 | Tests are hermetic | 2 | [judged] Own tmpdir, env save/restore, no dependence on the developer's machine. |
 | No tautological tests | 1 | [judged] Every test can fail (no `pass` in both branches). |
-| Bootstrap path has runtime coverage, not only lint | 2 | [auto] Something exercises installer behaviour beyond shellcheck — unit tests of the pure functions, or a `--help` smoke-run in CI. |
-| CI builds (not just evals) a host per platform | 1 | [auto] A `nix build` step exists (eval alone misses build-time failures — dropped packages, bad hashes). |
+| Bootstrap path has runtime coverage, not only lint | 2 | [auto] Something exercises installer behaviour beyond shellcheck — unit tests of the pure functions, or a `--help` smoke-run in a flake check. |
 
 ### 6. Security & secrets (10%)
 
@@ -227,7 +227,7 @@ Abstractions must deliver what they claim, measurably.
 | No secrets or private endpoints in the repo | 3 | [judged] Secrets sourced from machine-local files; nothing sensitive committed (grep history). |
 | No predictable shared-`/tmp` rendezvous paths | 2 | [auto] Editor/shell integrations use a private location (`$XDG_RUNTIME_DIR` / `~/.cache` / `mktemp`), not a fixed `/tmp/<name>` on multi-user hosts. |
 | No unsanitized user data spliced into shells/evals | 2 | [judged] Buffer names, hostnames, filenames escaped before entering `fish -c` / Nix eval strings. |
-| Remote code pinned to an immutable ref, downloads TLS-forced | 1 | [auto] Third-party actions/installers pinned to a tag/SHA, not a mutable branch (`@main`/`@master`/`@<branch>`); installer downloads force TLS. |
+| Remote code pinned to an immutable ref, downloads TLS-forced | 1 | [judged] Third-party installers pinned to a tag/SHA, not a mutable branch; installer downloads force TLS. |
 | Privilege grants are consented | 1 | [judged] Root-equivalent grants (`trusted-users`) announced or gated, not silent. |
 
 ### 7. Maintainability & docs (5%)

@@ -128,9 +128,9 @@
     # (under lib because top-level custom outputs trip `nix flake check` warnings)
     lib = {inherit hosts;};
 
-    # Hermetic tests, run by `nix flake check` locally and in CI.
+    # Hermetic tests, run by `nix flake check`.
     # Linux-only: the notes test needs uuidgen (util-linux), which nixpkgs
-    # doesn't ship for darwin; darwin CI covers evaluation instead.
+    # doesn't ship for darwin; scripts/check-eval.sh covers darwin evaluation.
     checks = lib.genAttrs helpers.linuxSystems (
       system: let
         pkgs = nixpkgs.legacyPackages.${system};
@@ -174,7 +174,7 @@
 
         # The Voice Memos transcriber (home-manager/programs/voice-memos.nix) only
         # runs on a mac, but writeShellApplication shellchecks it at build time on
-        # any platform. A dummy model path keeps the 1.6 GB download out of CI.
+        # any platform. A dummy model path keeps the 1.6 GB download out of the check.
         transcribe-memos = pkgs.callPackage ./packages/transcribe-memos.nix {
           model = "/nonexistent/ggml-large-v3-turbo.bin";
         };

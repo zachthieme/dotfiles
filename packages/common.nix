@@ -65,7 +65,7 @@ in {
         gotools
         lldb_20
         gnumake
-        alejandra # the Nix formatter CI enforces — don't install competing formatters
+        alejandra # the Nix formatter this repo uses — don't install competing formatters
         nodejs_24
         openssl
         openssl.dev
