@@ -30,11 +30,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797019289,
-        "narHash": "sha256-0mSgWK7rosatQQUz+OcnRHe6BK6+/gGQeSYIIYCSoXk=",
+        "lastModified": 1797998509,
+        "narHash": "sha256-wI35Ogn2T+QDwIQ96Gx02GfbLqFeN/ZjeOp/JfpOsNw=",
         "owner": "sadjow",
         "repo": "claude-code-nix",
-        "rev": "7039c3c613906767af5b0cefcb6509451ee4d3f4",
+        "rev": "d6b67cc7cf8899ff0a5ef344b2973f84d621cf40",
         "type": "github"
       },
       "original": {
@@ -91,11 +91,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1797041770,
-        "narHash": "sha256-4yem23S/QDn7uEUEgQXK1x04zxxgkmg4/+Fo13JIYSg=",
+        "lastModified": 1797931276,
+        "narHash": "sha256-qlDyMCSI5U+wIjj94J/mALcqWoxfFoIYTPkD/3jLJD0=",
         "owner": "basecamp",
         "repo": "hey-cli",
-        "rev": "a43085ba0a9845dceac78c1d5724723ba528e49d",
+        "rev": "4fb8365f39fd5a5ae53c3d7ec3321d5225d13907",
         "type": "github"
       },
       "original": {
