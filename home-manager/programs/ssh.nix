@@ -11,6 +11,12 @@ in {
   programs.ssh = {
     enable = true;
     enableDefaultConfig = false;
+    # Type a key's passphrase once: the agent keeps the unlocked key, and on
+    # macOS UseKeychain stores the passphrase so later sessions (and reboots)
+    # unlock it silently. UseKeychain is Apple-only; Linux ssh rejects it.
+    settings."*" =
+      {AddKeysToAgent = "yes";}
+      // lib.optionalAttrs pkgs.stdenv.isDarwin {UseKeychain = "yes";};
   };
 
   # Linux has no system module, so authorized keys are written from Home
