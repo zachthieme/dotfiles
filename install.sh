@@ -75,7 +75,8 @@ install_nix() {
   echo "Nix installed successfully."
 }
 
-# Fetch host info from definitions.nix (sets HOST_EXISTS, HOST_ALLOWS_FLAKE_UPDATE)
+# Fetch host info from definitions.nix (sets HOST_EXISTS, HOST_ALLOWS_FLAKE_UPDATE,
+# HOST_IS_WORK)
 # A failed flake evaluation is fatal and reported as such — it must NOT be
 # conflated with "hostname not found" (that misdiagnosis sends you debugging
 # definitions.nix when the real problem is a syntax error or bad input).
@@ -86,14 +87,14 @@ fetch_host_info() {
     hosts: let host = hosts.\"$hostname\" or null;
     in
       if host == null
-      then \"false false\"
+      then \"false false false\"
       else \"true \" + (if host.allowFlakeUpdate then \"true\" else \"false\")
+        + (if host.isWork then \" true\" else \" false\")
   "); then
     die "flake evaluation failed (see error above) — this is not a missing-host problem"
   fi
 
-  HOST_EXISTS=${result% *}
-  HOST_ALLOWS_FLAKE_UPDATE=${result#* }
+  read -r HOST_EXISTS HOST_ALLOWS_FLAKE_UPDATE HOST_IS_WORK <<<"$result"
 }
 
 show_available_hosts() {
@@ -209,6 +210,10 @@ KbdInteractiveAuthentication no"
 # /etc/sudoers doesn't read /etc/sudoers.d.
 configure_passwordless_sudo() {
   [[ "$(uname -s)" == "Linux" ]] || return 0
+  if [[ "${HOST_IS_WORK:-false}" == "true" ]]; then
+    echo "Work host: leaving sudo as the employer set it up (no passwordless sudo)"
+    return 0
+  fi
   local user dropin want tmp
   user=$(id -un)
   dropin="/etc/sudoers.d/90-dotfiles-$user"

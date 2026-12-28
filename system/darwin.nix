@@ -181,8 +181,9 @@
     # Passwordless sudo for the primary user. Written to
     # /etc/sudoers.d/10-nix-darwin-extra-config, read after /etc/sudoers'
     # "%admin ALL = (ALL) ALL", so this NOPASSWD rule wins. (Touch ID above
-    # then only matters for other accounts.)
-    security.sudo.extraConfig = ''
+    # then only matters for other accounts.) Not on work Macs: their sudo
+    # policy belongs to the employer (a later sudoers.d file overrides it anyway).
+    security.sudo.extraConfig = lib.mkIf (!config.local.isWork) ''
       ${config.local.username} ALL=(ALL) NOPASSWD: ALL
     '';
 
