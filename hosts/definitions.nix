@@ -25,6 +25,9 @@
     # (pmset autorestartatconnect). For Macs that live in the rack and should
     # come back on their own after the power is cut.
     startOnPower = false;
+    # macOS only: false turns Wi-Fi off on every rebuild, for wired Macs.
+    # true leaves Wi-Fi alone (it isn't forced on).
+    wifi = true;
     # When false, install.sh refuses -f/--flake-update on this host:
     # lock bumps must land on a dev machine first, get committed, and
     # arrive here via a plain rebuild of the committed flake.lock.
@@ -95,6 +98,8 @@
       transcribeVoiceMemos = true;
       # Lives in the server rack: boot whenever power returns.
       startOnPower = true;
+      # Wired on SW-Rack port 19; the KVM and Tailscale still reach it.
+      wifi = false;
     };
     "zthieme34911" = {
       system = "aarch64-darwin";

@@ -33,6 +33,11 @@
         type = lib.types.bool;
         description = "Start up whenever power is connected (Energy settings, 'Always')";
       };
+
+      wifi = lib.mkOption {
+        type = lib.types.bool;
+        description = "Leave Wi-Fi alone; false turns it off on every rebuild";
+      };
     };
   };
 
@@ -73,6 +78,17 @@
       (lib.mkIf config.local.startOnPower ''
         echo >&2 "Energy: start up when power is connected..."
         /usr/bin/pmset -a autorestartatconnect 1
+      '')
+      # Wired Macs: turn Wi-Fi off. nix-darwin has no option for this. The
+      # device is looked up, not hard-coded (en1 on a Mac mini, en0 on a
+      # laptop). Turning it back on is manual: flip the flag and use the menu
+      # bar or `networksetup -setairportpower <dev> on`.
+      (lib.mkIf (!config.local.wifi) ''
+        wifi_dev=$(/usr/sbin/networksetup -listallhardwareports | /usr/bin/awk '/Hardware Port: Wi-Fi/{getline; print $2}')
+        if [ -n "$wifi_dev" ]; then
+          echo >&2 "Wi-Fi: turning off $wifi_dev..."
+          /usr/sbin/networksetup -setairportpower "$wifi_dev" off
+        fi
       '')
     ];
 

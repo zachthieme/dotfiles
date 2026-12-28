@@ -39,6 +39,7 @@ in
         local.username = user;
         local.isWork = isWork;
         local.startOnPower = host.startOnPower;
+        local.wifi = host.wifi;
         # Host-specific formulae from definitions.nix. Merges with the shared
         # list in system/darwin.nix and the context list in contexts/system/;
         # the cleanup step in system/darwin.nix removes anything absent from the
