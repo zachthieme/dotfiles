@@ -134,11 +134,25 @@
   # Use shared helper functions to avoid duplication
   isDarwin = host: helpers.isDarwin host.system;
   isLinux = host: helpers.isLinux host.system;
+
+  # Devices that SSH into the hosts but aren't built from this repo (phone,
+  # tablet). Their keys are authorized everywhere, like the hosts' own keys.
+  clientKeys = {
+    ipad = "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBFYppk+YIaZBfbKEm4wsUalIA5uV+23wILWUlTMm4BtKCxu5pPSQUyGdkY4q3dtmlVry8/1aaQdZEeoOQ1c5pPo= zach@ipad";
+    duo = "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBLOfRy1QHAtLTIrcv4H92A3iuxnsZGP/hhC7MmBZp21JwHkv2Tcl8/wWUctuVl0r12220Z1gVO7C6Ri/4drlnV0= zach@duo";
+  };
+  validClientKey = name: key:
+    if builtins.match "(ssh-|ecdsa-|sk-).+ .+" key != null
+    then key
+    else throw "Client key '${name}' is invalid: expected the one-line contents of a .pub file";
 in {
   inherit hosts;
   # Every host's public key, authorized on every host: any nix-managed machine
   # can SSH into any other. Hosts with sshPublicKey = null contribute nothing.
-  authorizedKeys = lib.filter (k: k != null) (lib.mapAttrsToList (_: h: h.sshPublicKey) hosts);
+  # The client-only keys (clientKeys, above) are authorized everywhere too.
+  authorizedKeys =
+    lib.filter (k: k != null) (lib.mapAttrsToList (_: h: h.sshPublicKey) hosts)
+    ++ lib.mapAttrsToList validClientKey clientKeys;
   darwinHosts = lib.filterAttrs (_: host: isDarwin host) hosts;
   linuxHosts = lib.filterAttrs (_: host: isLinux host) hosts;
 }
