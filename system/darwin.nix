@@ -73,6 +73,20 @@
       fi
     '';
 
+    # Uninstall every formula, cask and tap that isn't declared here or in
+    # contexts/system/ — without that the Homebrew layer is append-only. NOTE:
+    # this also removes manually `brew install`ed packages; declare them instead.
+    # --no-mas keeps App Store apps, which Homebrew would otherwise delete even
+    # though it never installed them (Xcode, Slack, ...). A flag rather than
+    # HOMEBREW_BUNDLE_CLEANUP_NO_MAS so a brew that doesn't know it fails instead
+    # of deleting apps. mkAfter: runs once nix-darwin's `brew bundle` is done.
+    system.activationScripts.homebrew.text = lib.mkAfter ''
+      if [ -f "${config.homebrew.prefix}/bin/brew" ]; then
+        echo >&2 "Homebrew cleanup..."
+        PATH="${config.homebrew.prefix}/bin:$PATH" sudo --preserve-env=PATH --user=${lib.escapeShellArg config.homebrew.user} --set-home env HOMEBREW_NO_AUTO_UPDATE=1 brew bundle cleanup --file='${pkgs.writeText "Brewfile" config.homebrew.brewfile}' --force --no-mas
+      fi
+    '';
+
     # Common system settings
     system.stateVersion = 6;
     # Determinate Nix owns Nix itself (flakes + nix-command are enabled out of
@@ -85,13 +99,12 @@
     # (context-specific casks live in contexts/system/{home,work}.nix)
     homebrew = {
       enable = true;
-      # Anything not declared here or in contexts/system/ is uninstalled —
-      # without that the Homebrew layer is append-only (removing a cask from
-      # config leaves it installed forever). NOTE: this also removes manually
-      # `brew install`ed packages on the next rebuild; declare them instead.
-      # This requires Homebrew >= 6.0.0: nix-darwin builds it into
-      # `brew bundle --force-cleanup`, a flag brew only gained in 6.x.
-      onActivation.cleanup = "uninstall";
+      # Undeclared packages are still uninstalled, but by the separate cleanup
+      # step in activationScripts.homebrew below, not by nix-darwin: its
+      # "uninstall" runs `brew bundle --force-cleanup`, which also deletes every
+      # App Store app missing from masApps and has no way to opt out
+      # (nix-darwin/nix-darwin#1860).
+      onActivation.cleanup = "none";
       # Upgrade declared packages on every rebuild, rather than only installing
       # missing ones — otherwise the Homebrew layer drifts silently the way
       # brew itself did (pinned at 5.1.7 from April until 2026-07-26).
@@ -132,7 +145,8 @@
       # Mac App Store apps, by App Store ID (find one with:
       # mdls -name kMDItemAppStoreAdamID /Applications/<App>.app).
       # Installed with `mas`; needs this Mac signed in to the App Store with an
-      # Apple ID that owns the app. Cleanup doesn't uninstall these.
+      # Apple ID that owns the app. App Store apps not listed here are left
+      # alone (see --no-mas in activationScripts.homebrew).
       masApps = {
         HazeOver = 430798174; # dims every window except the focused one
       };

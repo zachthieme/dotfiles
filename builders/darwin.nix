@@ -40,8 +40,8 @@ in
         local.isWork = isWork;
         # Host-specific formulae from definitions.nix. Merges with the shared
         # list in system/darwin.nix and the context list in contexts/system/;
-        # onActivation.cleanup = "uninstall" means anything absent from the
-        # union is removed, so this is the only place to declare a one-host brew.
+        # the cleanup step in system/darwin.nix removes anything absent from the
+        # union, so this is the only place to declare a one-host brew.
         homebrew.brews = host.brews;
         # Every nix host's key (hosts/definitions.nix). nix-darwin writes these
         # to /etc/ssh/nix_authorized_keys.d/<user>, which sshd reads in addition
