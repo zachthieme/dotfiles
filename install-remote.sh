@@ -7,6 +7,9 @@
 # done, failed or waiting for input (a sudo password, a [Y/n] prompt...).
 # The sessions keep running if this script stops or the Mac sleeps.
 #
+# Watching redraws one table in place; when the output isn't a terminal (or
+# it's too short) it prints a line only when a host's state changes. NO_COLOR turns off color.
+#
 # Usage:
 #   ./install-remote.sh [-t] [host...]       start (all hosts if none named), then watch
 #   ./install-remote.sh status [-w] [host...]  show each session's state (-w: keep watching)
@@ -29,6 +32,12 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 # A pane's last line matching this means it's waiting for someone to type.
 PROMPT_RE='(\[[Yy]/[Nn]\]|\[[yY]/[nN]\]|password|passphrase|\(yes/no|press (enter|return)|\?[[:space:]]*$)'
+
+RED='' GREEN='' YELLOW='' BLUE='' BOLD='' DIM='' RESET=''
+if [[ -t 1 && -z ${NO_COLOR:-} && ${TERM:-dumb} != dumb ]]; then
+  RED=$'\e[31m' GREEN=$'\e[32m' YELLOW=$'\e[33m' BLUE=$'\e[34m'
+  BOLD=$'\e[1m' DIM=$'\e[2m' RESET=$'\e[0m'
+fi
 
 die() {
   echo "install-remote: $*" >&2
@@ -171,7 +180,7 @@ REMOTE
 # --- commands ------------------------------------------------------------------
 
 cmd_start() {
-  local args=() hosts=() name target list tmp="$TMP/start"
+  local args=() hosts=() name target list f line color tmp="$TMP/start"
   while [[ $# -gt 0 ]]; do
     case $1 in
       -t | --tools) args+=(-t) ;;
@@ -190,48 +199,58 @@ cmd_start() {
   done <<<"$list"
   wait
   for f in "$tmp"/*; do
-    printf "  %-14s %s\n" "$(basename "$f")" "$(grep -E '^(OK|ERR|BUSY)' "$f" | tail -n 1 || tail -n 1 "$f")"
+    line="$(grep -E '^(OK|ERR|BUSY)' "$f" | tail -n 1 || tail -n 1 "$f")"
+    case $line in
+      OK*) color=$GREEN ;;
+      BUSY*) color=$YELLOW ;;
+      *) color=$RED ;;
+    esac
+    printf "  %-14s %s\n" "$(basename "$f")" "$color$line$RESET"
   done
   echo
   cmd_status -w ${hosts[@]+"${hosts[@]}"}
 }
 
-# status_once <tmpdir> <host list>: one status line per host; returns 0 once
-# nothing is still running.
-status_once() {
-  local tmp=$1 list=$2 name target first rest state last running=0
+# poll <tmpdir> <host list>: ask every host for its state, one file per host.
+poll() {
+  local tmp=$1 list=$2 name target
   rm -f "$tmp"/*
   while read -r name target; do
     (run_on "$name" "$target" "$SESSION" <<<"$STATUS_SCRIPT" >"$tmp/$name" 2>/dev/null ||
       echo unreachable >"$tmp/$name") &
   done <<<"$list"
   wait
-  for f in "$tmp"/*; do
-    name="$(basename "$f")"
-    first="$(head -n 1 "$f")"
-    rest="$(tail -n +2 "$f")"
-    last="$(tail -n 1 <<<"$rest" | cut -c1-90)"
-    case $first in
-      none) state="-  not started" last="" ;;
-      unreachable) state="?  unreachable" last="" ;;
-      "1 0") state="✓  done" ;;
-      1\ *) state="✗  FAILED (exit ${first#1 })" ;;
-      *)
-        if grep -qiE "$PROMPT_RE" <<<"$(tail -n 1 <<<"$rest")"; then
-          state="!  WAITING FOR INPUT"
-        else
-          state="…  running"
-        fi
-        running=$((running + 1))
-        ;;
-    esac
-    printf "  %-14s %-22s %s\n" "$name" "$state" "$last"
-  done
-  [[ $running -eq 0 ]]
+}
+
+# read_state <file>: set icon, label, color and detail from one host's report.
+read_state() {
+  local first rest
+  first="$(head -n 1 "$1")"
+  rest="$(tail -n +2 "$1")"
+  detail="$(tail -n 1 <<<"$rest")"
+  case $first in
+    none) icon="-" label="not started" color=$DIM detail="" ;;
+    unreachable) icon="?" label="unreachable" color=$YELLOW detail="" ;;
+    "1 0") icon="✓" label="done" color=$GREEN detail="" ;;
+    1\ *)
+      icon="✗" label="FAILED (exit ${first#1 })" color=$RED
+      # The last line only repeats the exit code: show what came before it.
+      detail="$(sed '/^== install-remote: finished/d' <<<"$rest" | tail -n 1)"
+      ;;
+    *)
+      if grep -qiE "$PROMPT_RE" <<<"$detail"; then
+        icon="!" label="WAITING FOR INPUT" color=$BOLD$YELLOW
+      else
+        icon="…" label="running" color=$BLUE
+      fi
+      ;;
+  esac
 }
 
 cmd_status() {
-  local watch=false hosts=() list tmp="$TMP/status"
+  local watch=false hosts=() list tmp="$TMP/status" seen="$TMP/seen"
+  local f name icon label color detail row table summary waiting
+  local total finished failed running idle lost rows cols room height drawn=0
   while [[ $# -gt 0 ]]; do
     case $1 in
       -w | --watch) watch=true ;;
@@ -242,15 +261,75 @@ cmd_status() {
     shift
   done
   list="$(select_hosts ${hosts[@]+"${hosts[@]}"})" || exit 1
-  mkdir -p "$tmp"
+  mkdir -p "$tmp" "$seen"
+  if $watch; then
+    echo "${DIM}Ctrl-C stops watching; the installs keep going${RESET}"
+  fi
+
   while true; do
-    $watch && echo "── $(date +%H:%M:%S) ─ Ctrl-C stops watching; the installs keep going"
-    if status_once "$tmp" "$list"; then
-      $watch && echo "Nothing left running."
+    poll "$tmp" "$list"
+
+    # Rows must not wrap, or redrawing would lose count of the lines.
+    rows=0 cols=120
+    if [[ -t 1 ]]; then
+      read -r rows cols < <(stty size 2>/dev/null </dev/tty) || true
+      [[ ${rows:-0} -gt 0 && ${cols:-0} -gt 0 ]] || rows=0 cols=120
+      # Too short to hold the table: report changes instead of redrawing.
+      [[ $rows -gt $(($(wc -l <<<"$list") + 3)) ]] || rows=0
+    fi
+    room=$((cols - 40))
+    [[ $room -gt 0 ]] || room=0
+
+    table="" waiting="" total=0 finished=0 failed=0 running=0 idle=0 lost=0
+    for f in "$tmp"/*; do
+      name="$(basename "$f")"
+      read_state "$f"
+      total=$((total + 1))
+      case $icon in
+        ✓) finished=$((finished + 1)) ;;
+        ✗) failed=$((failed + 1)) ;;
+        …) running=$((running + 1)) ;;
+        !) running=$((running + 1)) waiting="$waiting $name" ;;
+        \?) lost=$((lost + 1)) ;;
+        *) idle=$((idle + 1)) ;;
+      esac
+      # The icon stays out of the padding: printf may count bytes, not characters.
+      printf -v row "  %-14s %s %-18s%s %s" "$name" "$color$icon" "$label" "$RESET" \
+        "$DIM${detail:0:room}$RESET"
+      table+="$row"$'\n'
+      # Not redrawing in place: report only the hosts whose state changed.
+      if $watch && [[ $rows -eq 0 && "$(cat "$seen/$name" 2>/dev/null)" != "$label" ]]; then
+        echo "$(date +%H:%M:%S)$row"
+      fi
+      echo "$label" >"$seen/$name"
+    done
+
+    summary="$GREEN$finished done$RESET"
+    [[ $running -eq 0 ]] || summary+=", $BLUE$running running$RESET"
+    [[ $failed -eq 0 ]] || summary+=", $RED$failed failed$RESET"
+    [[ $lost -eq 0 ]] || summary+=", $YELLOW$lost unreachable$RESET"
+    [[ $idle -eq 0 ]] || summary+=", $DIM$idle not started$RESET"
+    table+="  $DIM$(date +%H:%M:%S)$RESET  $summary"$'\n'
+    height=$((total + 1))
+    for name in $waiting; do
+      table+="  $YELLOW$name needs input:$RESET ./install-remote.sh attach $name"$'\n'
+      height=$((height + 1))
+    done
+
+    if ! $watch; then
+      printf '%s' "$table"
+    elif [[ $rows -gt 0 ]]; then
+      # Back to the top of the previous table, clear it, draw the new one.
+      [[ $drawn -eq 0 ]] || printf '\e[%dA\e[J' "$drawn"
+      printf '%s' "$table"
+      drawn=$height
+    fi
+
+    if [[ $running -eq 0 ]]; then
+      if $watch; then echo "Nothing left running: $summary"; fi
       break
     fi
     $watch || break
-    echo "  (waiting? ./install-remote.sh attach <host>, answer it, then Ctrl-b d)"
     sleep "$INTERVAL"
   done
 }
