@@ -121,6 +121,12 @@
       packageProfile = "core";
       gui = false;
     };
+    "omni" = {
+      system = "aarch64-linux";
+      sshPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL68e09fHEm3b39vvB2QgOLlCfS2k4cTyYQ/fKotiSyk zach@omni";
+      packageProfile = "core";
+      gui = false;
+    };
   };
 
   # Apply validation to all hosts
