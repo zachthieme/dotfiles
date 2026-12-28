@@ -97,7 +97,6 @@
     "prod" = {
       system = "x86_64-linux";
       sshPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPVUpDapb6r7dzMIbZgJGTip4mfYprp6dugJEmX9fb+t zach@prod";
-      allowFlakeUpdate = false;
     };
     "dev" = {
       system = "x86_64-linux";
