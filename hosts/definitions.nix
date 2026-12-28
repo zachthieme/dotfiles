@@ -92,7 +92,7 @@
     };
     "zthieme34911" = {
       system = "aarch64-darwin";
-      sshPublicKey = null;
+      sshPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEO5OJoC3Ixw+43gtPpXD5YAUCknuHGIKCluydWR3toq zthieme@zthieme34911";
       user = "zthieme";
       isWork = true;
     };
