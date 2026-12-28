@@ -138,6 +138,60 @@ append_trusted_user() {
     die "failed to add '${user}' to trusted-users in ${conf} — edit it manually"
 }
 
+# Linux only: turn off SSH password logins, so only the keys from
+# hosts/definitions.nix (written to ~/.ssh/authorized_keys by Home Manager)
+# can log in. Home Manager can't touch /etc/ssh, so this lives here.
+# Writes a drop-in that sorts first in sshd_config.d (sshd uses the first value
+# it reads, so it beats e.g. cloud-init's 50-cloud-init.conf), validates it
+# with `sshd -t`, and only then reloads sshd. Skips (never fails the install)
+# when there's no sshd, no sudo, no drop-in support or no authorized key.
+disable_ssh_passwords() {
+  local dropin_dir=/etc/ssh/sshd_config.d
+  local dropin="$dropin_dir/00-dotfiles-no-passwords.conf"
+  local want="# Managed by dotfiles install.sh: key-only SSH logins.
+PasswordAuthentication no
+KbdInteractiveAuthentication no"
+
+  [ -f /etc/ssh/sshd_config ] || return 0
+  if ! grep -qsE '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config\.d/' /etc/ssh/sshd_config; then
+    echo "Warning: /etc/ssh/sshd_config has no sshd_config.d Include — SSH password"
+    echo "  logins left as they are. Set 'PasswordAuthentication no' there by hand."
+    return 0
+  fi
+  # Never lock ourselves out: require at least one key for this user first.
+  if ! grep -qsE '^(ssh-|ecdsa-|sk-)' "$HOME/.ssh/authorized_keys"; then
+    echo "Warning: no keys in ~/.ssh/authorized_keys — leaving SSH password logins on."
+    return 0
+  fi
+  if [ "$(cat "$dropin" 2>/dev/null)" = "$want" ]; then
+    echo "SSH password logins already disabled"
+    return 0
+  fi
+  if ! have_sudo; then
+    echo "Warning: no sudo access — SSH password logins left on."
+    return 0
+  fi
+
+  log "Disabling SSH password logins"
+  sudo mkdir -p "$dropin_dir"
+  printf '%s\n' "$want" | sudo tee "$dropin" >/dev/null
+  sudo chmod 644 "$dropin"
+  local sshd_bin
+  sshd_bin=$(command -v sshd || echo /usr/sbin/sshd)
+  if ! sudo "$sshd_bin" -t; then
+    sudo rm -f "$dropin"
+    echo "Warning: sshd rejected the new config — removed it; password logins left on."
+    return 0
+  fi
+  if ! sudo "$sshd_bin" -T 2>/dev/null | grep -qx 'passwordauthentication no'; then
+    echo "Warning: another sshd setting still allows passwords — check 'sudo sshd -T'."
+  fi
+  # Debian/Ubuntu/Raspberry Pi OS call the unit ssh, Arch/Fedora sshd.
+  sudo systemctl reload ssh 2>/dev/null || sudo systemctl reload sshd 2>/dev/null ||
+    echo "Warning: couldn't reload sshd — the change applies at its next restart."
+  echo "SSH now accepts keys only. Existing sessions stay open."
+}
+
 configure_trusted_users() {
   local nix_conf="/etc/nix/nix.conf"
   local nix_custom_conf="/etc/nix/nix.custom.conf"
@@ -362,6 +416,9 @@ else
     echo "  /nix/store/<hash>-home-manager-generation/activate"
     die "home-manager failed"
   fi
+
+  # Keys are in ~/.ssh/authorized_keys now, so password logins can go.
+  disable_ssh_passwords
 
   # Configure bash PATH
   HM_MARKER="# Home Manager PATH setup"
