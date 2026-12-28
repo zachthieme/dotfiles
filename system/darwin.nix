@@ -151,7 +151,12 @@
       NSGlobalDomain.NSWindowShouldDragOnGesture = true;
       screencapture.location = "~/Pictures/screenshots";
       screensaver.askForPasswordDelay = 10;
-      spaces.spans-displays = true;
+      # false = "Displays have separate Spaces" on: each display has its own Spaces
+      # and menu bar, and macOS window tiling (drag to edge, margins) is allowed.
+      # Takes effect after logging out and back in. AeroSpace wants this true.
+      spaces.spans-displays = false;
+      # No gaps between windows tiled with Fill, halves, etc.
+      WindowManager.EnableTiledWindowMargins = false;
     };
 
     # Keyboard settings
