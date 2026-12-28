@@ -20,9 +20,8 @@ after-login-command = []
 after-startup-command = []
 
 
-# Start AeroSpace at login. Off: AeroSpace is disabled for now (2026-12-27).
-# Set back to true, rebuild and run `aerospace reload-config` to turn it on.
-start-at-login = false
+# Start AeroSpace at login
+start-at-login = true
 
 # Disable mac hiding
 automatically-unhide-macos-hidden-apps = false

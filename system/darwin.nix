@@ -7,7 +7,7 @@
   config,
   ...
 }: {
-  imports = [./voice-memos.nix ./window-shortcuts.nix];
+  imports = [./voice-memos.nix];
 
   # Accept arguments for user-specific settings with defaults
   options = {
@@ -151,12 +151,9 @@
       NSGlobalDomain.NSWindowShouldDragOnGesture = true;
       screencapture.location = "~/Pictures/screenshots";
       screensaver.askForPasswordDelay = 10;
-      # false = "Displays have separate Spaces" on: each display has its own Spaces
-      # and menu bar, and macOS window tiling (drag to edge, margins) is allowed.
-      # Takes effect after logging out and back in. AeroSpace wants this true.
-      spaces.spans-displays = false;
-      # No gaps between windows tiled with Fill, halves, etc.
-      WindowManager.EnableTiledWindowMargins = false;
+      # true = "Displays have separate Spaces" off, as AeroSpace recommends.
+      # Takes effect after logging out and back in.
+      spaces.spans-displays = true;
     };
 
     # Keyboard settings
