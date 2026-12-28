@@ -128,7 +128,6 @@
         "logi-options+"
         "nikitabobko/tap/aerospace"
         "spotify"
-        "zed"
       ];
       # Mac App Store apps, by App Store ID (find one with:
       # mdls -name kMDItemAppStoreAdamID /Applications/<App>.app).
