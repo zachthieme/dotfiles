@@ -50,6 +50,7 @@ scripts/             # check-eval.sh (local eval gate), review.sh (rubric checke
 docs/                # Design notes + review-rubric.md
 flake.nix            # Entry point
 install.sh           # Bootstrap script
+install-remote.sh    # Run install.sh on every host, in tmux
 ```
 
 ## Supported Hosts
@@ -82,6 +83,24 @@ darwin-rebuild switch --flake .          # Uses detected hostname
 ```bash
 home-manager switch -b backup --flake .#<hostname>
 ```
+
+### Update every host
+
+`install-remote.sh` runs `install.sh` on every host in `hosts/definitions.nix`
+(or just the ones named). On each host it opens a detached tmux session,
+`install-remote`, pulls the latest dotfiles (jj or git), runs `./install.sh`,
+then watches all the sessions and flags any that are waiting for input.
+
+```bash
+./install-remote.sh                 # all hosts
+./install-remote.sh -t pi5 omni     # install.sh -t, on two hosts
+./install-remote.sh status -w       # watch the sessions again
+./install-remote.sh attach pi5      # answer a prompt; detach with Ctrl-b d
+./install-remote.sh clean           # close finished sessions
+```
+
+Hosts are reached at their `sshHost` (default: the host's name), with key
+login. The runs keep going if the watcher stops or the Mac sleeps.
 
 ### Add a new host
 

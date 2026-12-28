@@ -1,0 +1,283 @@
+#!/usr/bin/env bash
+# install-remote.sh: run install.sh on every host in hosts/definitions.nix.
+#
+# For each host it opens a detached tmux session (install-remote) on that host,
+# pulls the latest dotfiles (jj or git, whichever the checkout uses) and runs
+# ./install.sh there, then polls every session and shows which are running,
+# done, failed or waiting for input (a sudo password, a [Y/n] prompt...).
+# The sessions keep running if this script stops or the Mac sleeps.
+#
+# Usage:
+#   ./install-remote.sh [-t] [host...]       start (all hosts if none named), then watch
+#   ./install-remote.sh status [-w] [host...]  show each session's state (-w: keep watching)
+#   ./install-remote.sh attach <host>         attach to a host's session (detach: Ctrl-b d)
+#   ./install-remote.sh clean [host...]       close finished sessions
+#
+#   -t   run install.sh -t (update the personal tools) instead of a plain install.sh
+#
+# Hosts are reached at their sshHost from hosts/definitions.nix (default: the
+# host's name). The machine running this script is handled locally, no SSH.
+# Each host needs tmux and the dotfiles at ~/code/dotfiles.
+
+set -euo pipefail
+
+SESSION=install-remote
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+INTERVAL=10
+SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=8)
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+# A pane's last line matching this means it's waiting for someone to type.
+PROMPT_RE='(\[[Yy]/[Nn]\]|\[[yY]/[nN]\]|password|passphrase|\(yes/no|press (enter|return)|\?[[:space:]]*$)'
+
+die() {
+  echo "install-remote: $*" >&2
+  exit 1
+}
+
+usage() {
+  sed -n '2,/^$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  exit "${1:-0}"
+}
+
+# "name target" lines for every host, from the flake.
+all_hosts() {
+  # shellcheck disable=SC2016 # ${n} is Nix, not shell
+  nix eval --raw "$SCRIPT_DIR#lib.hosts" --apply \
+    'hs: builtins.concatStringsSep "\n" (map (n: let h = hs.${n}; in n + " " + (if h.sshHost == null then n else h.sshHost)) (builtins.attrNames hs))'
+}
+
+# Resolve the hosts to act on: the named ones, or all.
+select_hosts() {
+  local list name target want found
+  list="$(all_hosts)" || die "couldn't read hosts from $SCRIPT_DIR (nix eval failed)"
+  if [[ $# -eq 0 ]]; then
+    echo "$list"
+    return
+  fi
+  for want in "$@"; do
+    found=false
+    while read -r name target; do
+      if [[ "$(tr '[:upper:]' '[:lower:]' <<<"$name")" == "$(tr '[:upper:]' '[:lower:]' <<<"$want")" ]]; then
+        echo "$name $target"
+        found=true
+      fi
+    done <<<"$list"
+    $found || die "unknown host '$want' (not in hosts/definitions.nix)"
+  done
+}
+
+is_local() {
+  local me
+  me="$(hostname -s | tr '[:upper:]' '[:lower:]')"
+  [[ "$(tr '[:upper:]' '[:lower:]' <<<"$1")" == "$me" ]]
+}
+
+# run_on <name> <target> [args...]: run the bash script on stdin on that host
+# as a login shell (so nix, jj and tmux are on PATH), with args.
+run_on() {
+  local name=$1 target=$2
+  shift 2
+  if is_local "$name"; then
+    bash -l -s -- "$@"
+  else
+    # The remote login shell may be fish: hand everything to bash on stdin.
+    ssh "${SSH_OPTS[@]}" "$target" bash -l -s -- "$@"
+  fi
+}
+
+# --- scripts that run on each host -------------------------------------------
+
+# Starts the session. $1: session name; rest: install.sh args.
+read -r -d '' START_SCRIPT <<'REMOTE' || true
+set -eu
+S=$1; shift
+dir="$HOME/.cache/install-remote"
+mkdir -p "$dir"
+command -v tmux >/dev/null || { echo "ERR no tmux on this host"; exit 0; }
+[ -f "$HOME/code/dotfiles/install.sh" ] || { echo "ERR no ~/code/dotfiles/install.sh"; exit 0; }
+if tmux has-session -t "=$S" 2>/dev/null; then
+  if [ "$(tmux display-message -p -t "=$S:" '#{pane_dead}')" = 0 ]; then
+    echo "BUSY a previous run is still going (attach to see it)"; exit 0
+  fi
+  tmux kill-session -t "=$S"
+fi
+cat > "$dir/run.sh" <<'RUN'
+#!/usr/bin/env bash
+status="$HOME/.cache/install-remote/status"
+rm -f "$status"
+trap 'rc=$?; echo "$rc" > "$status"; echo; echo "== install-remote: finished, exit $rc"' EXIT
+# Some hosts only set up Nix for fish: load it here if the login bash didn't.
+if ! command -v nix >/dev/null; then
+  unset __ETC_PROFILE_NIX_SOURCED
+  for f in /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh "$HOME/.nix-profile/etc/profile.d/nix.sh"; do
+    if [ -r "$f" ]; then . "$f"; break; fi
+  done
+fi
+case ":$PATH:" in *":$HOME/.nix-profile/bin:"*) ;; *) PATH="$HOME/.nix-profile/bin:$PATH" ;; esac
+export PATH
+cd "$HOME/code/dotfiles"
+echo "== $(hostname -s): pulling the latest dotfiles"
+if [ -d .jj ]; then
+  jj git fetch
+  jj rebase -d main@origin
+  if [ -n "$(jj log -r @ --no-graph -T 'if(conflict, "x")')" ]; then
+    echo "jj: the working copy has conflicts after the rebase; resolve them, then rerun"
+    exit 4
+  fi
+  jj log -r @- --no-graph -T 'commit_id.short() ++ " " ++ description.first_line() ++ "\n"'
+elif [ -d .git ]; then
+  git pull --ff-only
+  git log -1 --oneline
+else
+  echo "~/code/dotfiles is neither a jj nor a git checkout"
+  exit 2
+fi
+echo "== running ./install.sh $*"
+./install.sh "$@"
+RUN
+chmod +x "$dir/run.sh"
+# Start idle, keep the pane after it exits (to read its exit code), then run.
+tmux new-session -d -s "$S" -x 200 -y 50 "sleep 3600"
+tmux set-option -w -t "=$S:" remain-on-exit on >/dev/null
+tmux respawn-pane -k -t "=$S:" "bash -l $dir/run.sh $*"
+echo "OK started"
+REMOTE
+
+# Reports the session state. Line 1: "none" or "<pane_dead> <exit code>";
+# then the last few non-blank lines of the pane.
+read -r -d '' STATUS_SCRIPT <<'REMOTE' || true
+S=$1
+if ! command -v tmux >/dev/null || ! tmux has-session -t "=$S" 2>/dev/null; then
+  echo none; exit 0
+fi
+tmux display-message -p -t "=$S:" '#{pane_dead} #{pane_dead_status}'
+tmux capture-pane -p -t "=$S:" -S -60 | sed -e '/^[[:space:]]*$/d' -e '/^Pane is dead/d' | tail -n 3
+REMOTE
+
+read -r -d '' CLEAN_SCRIPT <<'REMOTE' || true
+S=$1
+if command -v tmux >/dev/null && tmux has-session -t "=$S" 2>/dev/null; then
+  if [ "$(tmux display-message -p -t "=$S:" '#{pane_dead}')" = 1 ]; then
+    tmux kill-session -t "=$S"; echo closed
+  else
+    echo "still running, left alone"
+  fi
+else
+  echo "no session"
+fi
+REMOTE
+
+# --- commands ------------------------------------------------------------------
+
+cmd_start() {
+  local args=() hosts=() name target list tmp="$TMP/start"
+  while [[ $# -gt 0 ]]; do
+    case $1 in
+      -t | --tools) args+=(-t) ;;
+      -h | --help) usage ;;
+      -*) die "unknown option $1 (see --help)" ;;
+      *) hosts+=("$1") ;;
+    esac
+    shift
+  done
+  list="$(select_hosts ${hosts[@]+"${hosts[@]}"})" || exit 1
+  mkdir -p "$tmp"
+  echo "Starting ./install.sh ${args[*]:-} in tmux session '$SESSION' on each host..."
+  while read -r name target; do
+    (run_on "$name" "$target" "$SESSION" ${args[@]+"${args[@]}"} <<<"$START_SCRIPT" >"$tmp/$name" 2>&1 ||
+      echo "ERR unreachable ($(tail -n 1 "$tmp/$name" 2>/dev/null))" >"$tmp/$name") &
+  done <<<"$list"
+  wait
+  for f in "$tmp"/*; do
+    printf "  %-14s %s\n" "$(basename "$f")" "$(grep -E '^(OK|ERR|BUSY)' "$f" | tail -n 1 || tail -n 1 "$f")"
+  done
+  echo
+  cmd_status -w ${hosts[@]+"${hosts[@]}"}
+}
+
+# status_once <tmpdir> <host list>: one status line per host; returns 0 once
+# nothing is still running.
+status_once() {
+  local tmp=$1 list=$2 name target first rest state last running=0
+  rm -f "$tmp"/*
+  while read -r name target; do
+    (run_on "$name" "$target" "$SESSION" <<<"$STATUS_SCRIPT" >"$tmp/$name" 2>/dev/null ||
+      echo unreachable >"$tmp/$name") &
+  done <<<"$list"
+  wait
+  for f in "$tmp"/*; do
+    name="$(basename "$f")"
+    first="$(head -n 1 "$f")"
+    rest="$(tail -n +2 "$f")"
+    last="$(tail -n 1 <<<"$rest" | cut -c1-90)"
+    case $first in
+      none) state="-  not started" last="" ;;
+      unreachable) state="?  unreachable" last="" ;;
+      "1 0") state="✓  done" ;;
+      1\ *) state="✗  FAILED (exit ${first#1 })" ;;
+      *)
+        if grep -qiE "$PROMPT_RE" <<<"$(tail -n 1 <<<"$rest")"; then
+          state="!  WAITING FOR INPUT"
+        else
+          state="…  running"
+        fi
+        running=$((running + 1))
+        ;;
+    esac
+    printf "  %-14s %-22s %s\n" "$name" "$state" "$last"
+  done
+  [[ $running -eq 0 ]]
+}
+
+cmd_status() {
+  local watch=false hosts=() list tmp="$TMP/status"
+  while [[ $# -gt 0 ]]; do
+    case $1 in
+      -w | --watch) watch=true ;;
+      -h | --help) usage ;;
+      -*) die "unknown option $1 (see --help)" ;;
+      *) hosts+=("$1") ;;
+    esac
+    shift
+  done
+  list="$(select_hosts ${hosts[@]+"${hosts[@]}"})" || exit 1
+  mkdir -p "$tmp"
+  while true; do
+    $watch && echo "── $(date +%H:%M:%S) ─ Ctrl-C stops watching; the installs keep going"
+    if status_once "$tmp" "$list"; then
+      $watch && echo "Nothing left running."
+      break
+    fi
+    $watch || break
+    echo "  (waiting? ./install-remote.sh attach <host>, answer it, then Ctrl-b d)"
+    sleep "$INTERVAL"
+  done
+}
+
+cmd_attach() {
+  [[ $# -eq 1 ]] || die "attach takes one host"
+  local name target list
+  list="$(select_hosts "$1")" || exit 1
+  read -r name target <<<"$list"
+  if is_local "$name"; then
+    exec tmux attach -t "=$SESSION"
+  fi
+  exec ssh -t "$target" tmux attach -t "=$SESSION"
+}
+
+cmd_clean() {
+  local name target list
+  list="$(select_hosts "$@")" || exit 1
+  while read -r name target; do
+    printf "  %-14s %s\n" "$name" "$(run_on "$name" "$target" "$SESSION" <<<"$CLEAN_SCRIPT" 2>/dev/null || echo unreachable)"
+  done <<<"$list"
+}
+
+case ${1:-} in
+  status) shift; cmd_status "$@" ;;
+  attach) shift; cmd_attach "$@" ;;
+  clean) shift; cmd_clean "$@" ;;
+  -h | --help | help) usage ;;
+  *) cmd_start "$@" ;;
+esac

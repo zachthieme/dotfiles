@@ -25,6 +25,8 @@
     # lock bumps must land on a dev machine first, get committed, and
     # arrive here via a plain rebuild of the committed flake.lock.
     allowFlakeUpdate = true;
+    # How install-remote.sh reaches the host over SSH. null = the host's name.
+    sshHost = null;
   };
 
   # Default VCS identity for git/jj (can be overridden per-host)
@@ -96,18 +98,22 @@
     };
     "prod" = {
       system = "x86_64-linux";
+      sshHost = "prod.jjforge.cloud";
       sshPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPVUpDapb6r7dzMIbZgJGTip4mfYprp6dugJEmX9fb+t zach@prod";
     };
     "dev" = {
       system = "x86_64-linux";
+      sshHost = "dev.jjforge.cloud";
       sshPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOJSxoTxg6xKlclHTQLI7PrxB1ttxHkwJ5Hu93Ndovxx zach@dev";
     };
     "util" = {
       system = "x86_64-linux";
+      sshHost = "util.jjforge.cloud";
       sshPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKZ+Vew2Q8hRK/78HGTOYuCfSX/rFsiSnRU7lq/sfjCY zach@util";
     };
     "claude" = {
       system = "x86_64-linux";
+      sshHost = "claude.jjforge.cloud";
       sshPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFQ6h2oKGMb/JcDgyGWLFxodKbkowliqeT4ybw24epq3 zach@claude";
     };
     "omarchy" = {
