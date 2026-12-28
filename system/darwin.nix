@@ -28,6 +28,11 @@
         type = lib.types.str;
         description = "The hostname of the machine";
       };
+
+      startOnPower = lib.mkOption {
+        type = lib.types.bool;
+        description = "Start up whenever power is connected (Energy settings, 'Always')";
+      };
     };
   };
 
@@ -53,13 +58,23 @@
     networking.hostName = config.local.hostname;
 
     # System activation script
-    system.activationScripts.postActivation.text = ''
-      echo "${
-        if config.local.isWork
-        then "Work"
-        else "Home"
-      } system configuration for ${config.local.hostname} activated"
-    '';
+    system.activationScripts.postActivation.text = lib.mkMerge [
+      ''
+        echo "${
+          if config.local.isWork
+          then "Work"
+          else "Home"
+        } system configuration for ${config.local.hostname} activated"
+      ''
+      # Energy → "Start up when power is connected: Always". nix-darwin's
+      # power.restartAfterPowerFailure is a different setting (pmset
+      # autorestart), and has no option for this one, so set it directly.
+      # Runs as root. Hosts without the flag are left as they are.
+      (lib.mkIf config.local.startOnPower ''
+        echo >&2 "Energy: start up when power is connected..."
+        /usr/bin/pmset -a autorestartatconnect 1
+      '')
+    ];
 
     # `sudo brew services start tailscale` chowns the keg's bin/ and tailscaled
     # to root (sticky bit set). The next upgrade then leaves a keg the

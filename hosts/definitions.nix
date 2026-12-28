@@ -21,6 +21,10 @@
     # Transcribe new Apple Voice Memos to Markdown with a local whisper.cpp
     # launchd agent (system/voice-memos.nix). macOS only.
     transcribeVoiceMemos = false;
+    # macOS only: Energy → "Start up when power is connected: Always"
+    # (pmset autorestartatconnect). For Macs that live in the rack and should
+    # come back on their own after the power is cut.
+    startOnPower = false;
     # When false, install.sh refuses -f/--flake-update on this host:
     # lock bumps must land on a dev machine first, get committed, and
     # arrive here via a plain rebuild of the committed flake.lock.
@@ -89,6 +93,8 @@
       # the tailscaled it talks to.
       brews = ["tailscale"];
       transcribeVoiceMemos = true;
+      # Lives in the server rack: boot whenever power returns.
+      startOnPower = true;
     };
     "zthieme34911" = {
       system = "aarch64-darwin";
