@@ -87,7 +87,7 @@ home-manager switch -b backup --flake .#<hostname>
 ### Update every host
 
 `install-remote.sh` runs `install.sh` on every host in `hosts/definitions.nix`
-(or just the ones named). On each host it opens a detached tmux session,
+(or just the ones named), except work hosts (`isWork = true`). On each host it opens a detached tmux session,
 `install-remote`, pulls the latest dotfiles (jj or git), runs `./install.sh`,
 then watches all the sessions and flags any that are waiting for input.
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# install-remote.sh: run install.sh on every host in hosts/definitions.nix.
+# install-remote.sh: run install.sh on every home host in hosts/definitions.nix
+# (work hosts, isWork = true, are skipped).
 #
 # For each host it opens a detached tmux session (install-remote) on that host,
 # pulls the latest dotfiles (jj or git, whichever the checkout uses) and runs
@@ -11,7 +12,7 @@
 # it's too short) it prints a line only when a host's state changes. NO_COLOR turns off color.
 #
 # Usage:
-#   ./install-remote.sh [-t] [host...]       start (all hosts if none named), then watch
+#   ./install-remote.sh [-t] [host...]       start (all home hosts if none named), then watch
 #   ./install-remote.sh status [-w] [host...]  show each session's state (-w: keep watching)
 #   ./install-remote.sh attach <host>         attach to a host's session (detach: Ctrl-b d)
 #   ./install-remote.sh clean [host...]       close finished sessions
@@ -58,21 +59,25 @@ usage() {
 all_hosts() {
   # shellcheck disable=SC2016 # ${n} is Nix, not shell
   nix eval --raw "$SCRIPT_DIR#lib.hosts" --apply \
-    'hs: builtins.concatStringsSep "\n" (map (n: let h = hs.${n}; in n + " " + (if h.sshHost == null then n else h.sshHost)) (builtins.attrNames hs))'
+    'hs: builtins.concatStringsSep "\n" (map (n: let h = hs.${n}; in n + " " + (if h.sshHost == null then n else h.sshHost) + (if h.isWork then " work" else " home")) (builtins.attrNames hs))'
 }
 
-# Resolve the hosts to act on: the named ones, or all.
+# Resolve the hosts to act on: the named ones, or all. Work hosts (isWork =
+# true) are always left out: their machines and policies are the employer's.
 select_hosts() {
-  local list name target want found
+  local list name target kind want found
   list="$(all_hosts)" || die "couldn't read hosts from $SCRIPT_DIR (nix eval failed)"
   if [[ $# -eq 0 ]]; then
-    echo "$list"
+    while read -r name target kind; do
+      [[ $kind == work ]] || echo "$name $target"
+    done <<<"$list"
     return
   fi
   for want in "$@"; do
     found=false
-    while read -r name target; do
+    while read -r name target kind; do
       if [[ "$(tr '[:upper:]' '[:lower:]' <<<"$name")" == "$(tr '[:upper:]' '[:lower:]' <<<"$want")" ]]; then
+        [[ $kind == work ]] && die "'$name' is a work host (isWork = true); install-remote skips work hosts. Run ./install.sh on it directly."
         echo "$name $target"
         found=true
       fi
