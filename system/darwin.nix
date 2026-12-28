@@ -119,9 +119,9 @@
         "spotify_player"
       ];
       casks = [
-        "balenaetcher"
         "bartender"
         "dropbox"
+        "etcher"
         "ghostty"
         "homerow"
         "keycastr"
