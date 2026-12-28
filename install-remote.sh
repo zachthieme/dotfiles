@@ -27,7 +27,12 @@ set -euo pipefail
 SESSION=install-remote
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INTERVAL=10
-SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=8)
+# Share one SSH connection per host (kept 2 minutes after the last use), so a
+# status watch reuses it instead of opening a new one every poll. Many new
+# outbound SSH connections in a short time look like a scan to the UniFi IPS
+# (ET SCAN Potential SSH Scan OUTBOUND: 5 in 120 s).
+SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=8
+  -o ControlMaster=auto -o "ControlPath=$HOME/.ssh/install-remote-%C" -o ControlPersist=120)
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 # A pane's last line matching this means it's waiting for someone to type.
