@@ -201,13 +201,12 @@ cmd_start() {
   for f in "$tmp"/*; do
     line="$(grep -E '^(OK|ERR|BUSY)' "$f" | tail -n 1 || tail -n 1 "$f")"
     case $line in
-      OK*) color=$GREEN ;;
+      OK*) continue ;; # the status table shows it running
       BUSY*) color=$YELLOW ;;
       *) color=$RED ;;
     esac
     printf "  %-14s %s\n" "$(basename "$f")" "$color$line$RESET"
   done
-  echo
   cmd_status -w ${hosts[@]+"${hosts[@]}"}
 }
 
