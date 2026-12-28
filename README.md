@@ -33,7 +33,6 @@ The script will:
 system/              # Platform-specific system configs (darwin.nix for macOS)
 config/              # Static dotfiles symlinked into the home directory
   aerospace/         # macOS tiling window manager
-  borders/           # Window border styling
   jrnl/              # Journal CLI config
   moxide/            # Markdown-oxide LSP config (symlinked into the notes vault)
   terminfo/          # Terminal capabilities (ghostty)

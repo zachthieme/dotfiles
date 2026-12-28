@@ -213,7 +213,6 @@ Static dotfiles are organized under `config/<tool>/` and symlinked via `home.fil
 ```nix
 home.file = {
   ".config/aerospace".source = ../config/aerospace;
-  ".config/borders".source = ../config/borders;
   ".config/jrnl".source = ../config/jrnl;
   ".config/ripgrep".source = ../config/ripgrep;
   # ...

@@ -7,7 +7,7 @@
   config,
   ...
 }: {
-  imports = [./voice-memos.nix];
+  imports = [./voice-memos.nix ./window-shortcuts.nix];
 
   # Accept arguments for user-specific settings with defaults
   options = {
@@ -108,10 +108,6 @@
       # are always trusted. (Fully-qualified brews/casks default to trusted,
       # so only the taps themselves need declaring here.)
       taps = [
-        {
-          name = "FelixKratz/formulae";
-          trusted = true;
-        }
         # Home of the aerospace cask below — declare it or cleanup untaps it
         # while the cask that came from it is still installed.
         {
@@ -120,7 +116,6 @@
         }
       ];
       brews = [
-        "FelixKratz/formulae/borders"
         "spotify_player"
       ];
       casks = [
