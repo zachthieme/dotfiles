@@ -185,15 +185,19 @@ KbdInteractiveAuthentication no"
   fi
   # Capture first: under pipefail, `sshd -T | grep -q` can fail even on a match,
   # because grep exits early and sshd dies of SIGPIPE.
+  # -C evaluates Match blocks for this user: a `Match User <you>` block with
+  # `PasswordAuthentication yes` would otherwise pass a global-only check.
   local effective
-  effective=$(sudo "$sshd_bin" -T 2>/dev/null || true)
+  effective=$(sudo "$sshd_bin" -T -C "user=$(id -un),host=localhost,addr=127.0.0.1" 2>/dev/null || true)
   # Debian/Ubuntu/Raspberry Pi OS call the unit ssh, Arch/Fedora sshd.
   sudo systemctl reload ssh 2>/dev/null || sudo systemctl reload sshd 2>/dev/null ||
     echo "Warning: couldn't reload sshd — the change applies at its next restart."
   if grep -qx 'passwordauthentication no' <<<"$effective"; then
     echo "SSH now accepts keys only. Existing sessions stay open."
   else
-    echo "Warning: another sshd setting still allows passwords — check 'sudo sshd -T'."
+    echo "Warning: another sshd setting still allows passwords for $(id -un), often a"
+    echo "  'Match User' block in /etc/ssh/sshd_config.d/. Check with:"
+    echo "  sudo sshd -T -C user=$(id -un),host=localhost,addr=127.0.0.1 | grep passwordauth"
   fi
 }
 
