@@ -7,7 +7,7 @@
   config,
   ...
 }: {
-  imports = [./voice-memos.nix];
+  imports = [./voice-memos.nix ./hotkeys.nix];
 
   # Accept arguments for user-specific settings with defaults
   options = {
