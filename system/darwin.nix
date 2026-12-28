@@ -130,6 +130,13 @@
         "spotify"
         "zed"
       ];
+      # Mac App Store apps, by App Store ID (find one with:
+      # mdls -name kMDItemAppStoreAdamID /Applications/<App>.app).
+      # Installed with `mas`; needs this Mac signed in to the App Store with an
+      # Apple ID that owns the app. Cleanup doesn't uninstall these.
+      masApps = {
+        HazeOver = 430798174; # dims every window except the focused one
+      };
     };
 
     # macOS defaults
