@@ -64,7 +64,7 @@ Hosts are defined in `hosts/definitions.nix`. Current hosts include:
 | prod, dev, util      | x86_64-linux   | home    | full    |
 | claude               | x86_64-linux   | home    | full    |
 | omarchy              | x86_64-linux   | home    | full    |
-| pi5, pi-nomad1/2/3   | aarch64-linux  | home    | core    |
+| pi5                  | aarch64-linux  | home    | core    |
 
 ## Common Tasks
 

@@ -121,27 +121,6 @@
       packageProfile = "core";
       gui = false;
     };
-    "pi-nomad1" = {
-      system = "aarch64-linux";
-      sshPublicKey = null;
-      packageProfile = "core";
-      allowFlakeUpdate = false;
-      gui = false;
-    };
-    "pi-nomad2" = {
-      system = "aarch64-linux";
-      sshPublicKey = null;
-      packageProfile = "core";
-      allowFlakeUpdate = false;
-      gui = false;
-    };
-    "pi-nomad3" = {
-      system = "aarch64-linux";
-      sshPublicKey = null;
-      packageProfile = "core";
-      allowFlakeUpdate = false;
-      gui = false;
-    };
   };
 
   # Apply validation to all hosts

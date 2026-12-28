@@ -567,7 +567,7 @@ you specifically want nixpkgs/home-manager security updates.
 
 Without `-t` or `-f`, `./install.sh` never touches `flake.lock` — rebuilds are reproducible from the committed lock.
 
-**Prod-like hosts** (prod, pi-nomad1-3) set `allowFlakeUpdate = false` in `definitions.nix`; both `install.sh -f` and `-t` refuse to run there. Update the lock on a dev machine, commit, then rebuild those hosts from the committed lock.
+**Prod-like hosts** (prod) set `allowFlakeUpdate = false` in `definitions.nix`; both `install.sh -f` and `-t` refuse to run there. Update the lock on a dev machine, commit, then rebuild those hosts from the committed lock.
 
 **Manual update workflow:**
 ```bash
