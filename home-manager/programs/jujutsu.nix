@@ -17,6 +17,9 @@
         lll = ["log" "-r" "::" "--limit" "50"];
         n = ["new"];
         r = ["rebase" "-d"];
+        # Fetch, then rebase the current change onto the fetched main
+        # (trunk() = main@origin).
+        sync = ["util" "exec" "--" "sh" "-c" "jj git fetch && jj rebase -d 'trunk()'"];
         s = ["show" "--name-only"];
         sq = ["squash"];
         ab = ["abandon"];
