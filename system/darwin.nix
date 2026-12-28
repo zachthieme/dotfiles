@@ -164,6 +164,14 @@
     # Enable Touch ID for sudo
     security.pam.services.sudo_local.touchIdAuth = true;
 
+    # Passwordless sudo for the primary user. Written to
+    # /etc/sudoers.d/10-nix-darwin-extra-config, read after /etc/sudoers'
+    # "%admin ALL = (ALL) ALL", so this NOPASSWD rule wins. (Touch ID above
+    # then only matters for other accounts.)
+    security.sudo.extraConfig = ''
+      ${config.local.username} ALL=(ALL) NOPASSWD: ALL
+    '';
+
     # Unfree packages are allowed via helpers.allowUnfreePredicate,
     # set by the builder in builders/darwin.nix
 

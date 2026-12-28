@@ -201,6 +201,51 @@ KbdInteractiveAuthentication no"
   fi
 }
 
+# Linux only: passwordless sudo for this user (the Macs get it from
+# nix-darwin's security.sudo.extraConfig). Writes /etc/sudoers.d/90-dotfiles-<user>,
+# checks it with visudo before installing it as root:root 0440, and checks the
+# whole sudoers config again afterwards, removing the file if that fails, so a
+# bad file can never lock sudo. Skips with a warning without sudo or when
+# /etc/sudoers doesn't read /etc/sudoers.d.
+configure_passwordless_sudo() {
+  [[ "$(uname -s)" == "Linux" ]] || return 0
+  local user dropin want tmp
+  user=$(id -un)
+  dropin="/etc/sudoers.d/90-dotfiles-$user"
+  want="# Managed by dotfiles install.sh: passwordless sudo.
+$user ALL=(ALL) NOPASSWD: ALL"
+
+  if sudo -n true 2>/dev/null && [ "$(sudo cat "$dropin" 2>/dev/null)" = "$want" ]; then
+    echo "Passwordless sudo already set up"
+    return 0
+  fi
+  if ! have_sudo; then
+    echo "Warning: no sudo access — passwordless sudo not set up."
+    return 0
+  fi
+  if ! sudo grep -qE '^[@#]includedir[[:space:]]+/etc/sudoers\.d' /etc/sudoers; then
+    echo "Warning: /etc/sudoers doesn't include /etc/sudoers.d — passwordless sudo not set up."
+    return 0
+  fi
+
+  log "Setting up passwordless sudo for $user"
+  tmp=$(mktemp)
+  printf '%s\n' "$want" >"$tmp"
+  if ! sudo visudo -cf "$tmp" >/dev/null; then
+    rm -f "$tmp"
+    echo "Warning: visudo rejected the sudoers rule — not installed."
+    return 0
+  fi
+  sudo install -m 0440 -o root -g root "$tmp" "$dropin"
+  rm -f "$tmp"
+  if ! sudo visudo -c >/dev/null; then
+    sudo rm -f "$dropin"
+    echo "Warning: sudoers config failed to check — removed $dropin."
+    return 0
+  fi
+  echo "$user can now use sudo without a password."
+}
+
 configure_trusted_users() {
   local nix_conf="/etc/nix/nix.conf"
   local nix_custom_conf="/etc/nix/nix.custom.conf"
@@ -358,6 +403,7 @@ fi
 # --- Configure Nix trusted-users (before rebuild to avoid warnings) ---
 
 configure_trusted_users
+configure_passwordless_sudo
 
 # --- OS-Specific Setup ---
 
