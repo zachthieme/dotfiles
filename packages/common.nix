@@ -5,6 +5,7 @@ in {
     # Essential CLI tools - always installed on all machines including Pi
     corePackages = with pkgs;
       [
+        ansible
         bat
         btop
         curl
