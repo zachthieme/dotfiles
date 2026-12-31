@@ -131,12 +131,6 @@
       system = "x86_64-linux";
       sshPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOpObx836qcRYbuzuuqa85anQIaujQJOUigSaMLxiTHR zach@omarchy";
     };
-    "pi5" = {
-      system = "aarch64-linux";
-      sshPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKQqlhcIWxL3U6Y26ni29CWpqOkti5MxQWfioK5CZsYk zach@pi5";
-      packageProfile = "core";
-      gui = false;
-    };
     "omni" = {
       system = "aarch64-linux";
       sshPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL68e09fHEm3b39vvB2QgOLlCfS2k4cTyYQ/fKotiSyk zach@omni";

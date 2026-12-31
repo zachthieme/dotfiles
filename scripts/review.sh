@@ -109,12 +109,12 @@ assert 3.4 "platform list has a single source" grep -q 'supportedSystems' lib.ni
 # ── 4. Abstraction integrity ──
 hdr "4. Abstraction integrity"
 if $RUN_NIX; then
-  gh=$(nix eval --json '.#homeConfigurations.pi5.config.programs.ghostty.enable' 2>/dev/null)
-  [[ "$gh" == "false" ]] && pass 4.1 "core host (pi5) excludes ghostty" || fail 4.1 "core host (pi5) excludes ghostty"
-  n=$(nix eval '.#homeConfigurations.pi5.config.home.packages' --apply 'builtins.length' 2>/dev/null)
-  [[ "${n:-0}" -gt 0 ]] && pass 4.3 "overlay resolves for aarch64 (pi5 packages eval)" || fail 4.3 "overlay resolves for aarch64 (pi5 packages eval)"
+  gh=$(nix eval --json '.#homeConfigurations.omni.config.programs.ghostty.enable' 2>/dev/null)
+  [[ "$gh" == "false" ]] && pass 4.1 "core host (omni) excludes ghostty" || fail 4.1 "core host (omni) excludes ghostty"
+  n=$(nix eval '.#homeConfigurations.omni.config.home.packages' --apply 'builtins.length' 2>/dev/null)
+  [[ "${n:-0}" -gt 0 ]] && pass 4.3 "overlay resolves for aarch64 (omni packages eval)" || fail 4.3 "overlay resolves for aarch64 (omni packages eval)"
 else
-  unverified 4.1 "core host (pi5) excludes ghostty" "skipped --no-nix"
+  unverified 4.1 "core host (omni) excludes ghostty" "skipped --no-nix"
   unverified 4.3 "overlay resolves for aarch64" "skipped --no-nix"
 fi
 assert 4.2 "heavy GUI module (ghostty) gated on dotfiles.gui" grep -q 'config.dotfiles.gui' home-manager/programs/ghostty.nix

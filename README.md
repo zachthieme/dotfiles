@@ -65,7 +65,7 @@ Hosts are defined in `hosts/definitions.nix`. Current hosts include:
 | prod, dev, util      | x86_64-linux   | home    | full    |
 | claude               | x86_64-linux   | home    | full    |
 | omarchy              | x86_64-linux   | home    | full    |
-| pi5, omni            | aarch64-linux  | home    | core    |
+| omni                 | aarch64-linux  | home    | core    |
 
 ## Common Tasks
 
@@ -93,9 +93,9 @@ then watches all the sessions and flags any that are waiting for input.
 
 ```bash
 ./install-remote.sh                 # all hosts
-./install-remote.sh -t pi5 omni     # install.sh -t, on two hosts
+./install-remote.sh -t dev omni     # install.sh -t, on two hosts
 ./install-remote.sh status -w       # watch the sessions again
-./install-remote.sh attach pi5      # answer a prompt; detach with Ctrl-b d
+./install-remote.sh attach omni     # answer a prompt; detach with Ctrl-b d
 ./install-remote.sh clean           # close finished sessions
 ```
 
