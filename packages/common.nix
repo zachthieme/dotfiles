@@ -14,6 +14,7 @@ in {
         figlet
         gh
         git
+        gitleaks
         grove
         jq
         jrnl
