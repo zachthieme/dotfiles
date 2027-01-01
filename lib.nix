@@ -39,6 +39,7 @@ in {
     packages,
     gui,
     transcribeVoiceMemos,
+    homeRepo,
     ...
   }: {
     home.username = user;
@@ -49,6 +50,7 @@ in {
     dotfiles.packageProfile = packageProfile;
     dotfiles.gui = gui;
     dotfiles.voiceMemos.enable = transcribeVoiceMemos;
+    dotfiles.homeRepo.enable = homeRepo;
   };
 
   # Check if the system is Darwin (macOS)

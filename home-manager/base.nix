@@ -88,6 +88,7 @@ in {
     ./programs/ghostty.nix
     ./programs/git.nix
     ./programs/helix.nix
+    ./programs/home-repo.nix
     ./programs/jujutsu.nix
     ./programs/lazygit.nix
     ./programs/pike.nix

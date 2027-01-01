@@ -21,6 +21,10 @@
     # Transcribe new Apple Voice Memos to Markdown with a local whisper.cpp
     # launchd agent (system/voice-memos.nix). macOS only.
     transcribeVoiceMemos = false;
+    # Clone the private home repo and link its Claude Code skills
+    # (home-manager/programs/home-repo.nix). Opt-in: workstations only, so
+    # servers and work machines don't get a copy.
+    homeRepo = false;
     # macOS only: Energy → "Start up when power is connected: Always"
     # (pmset autorestartatconnect). For Macs that live in the rack and should
     # come back on their own after the power is cut.
@@ -87,6 +91,7 @@
     "cortex" = {
       system = "aarch64-darwin";
       sshPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE/CfkhBi12be3bZ0L0fV+mk2Au/M+V5r2Mo+jDeQneU zach@cortex";
+      homeRepo = true;
     };
     "MacMini" = {
       system = "aarch64-darwin";
@@ -96,6 +101,7 @@
       # the tailscaled it talks to.
       brews = ["tailscale"];
       transcribeVoiceMemos = true;
+      homeRepo = true;
       # Lives in the server rack: boot whenever power returns.
       startOnPower = true;
       # Wired on SW-Rack port 19; the KVM and Tailscale still reach it.
@@ -130,6 +136,7 @@
     "omarchy" = {
       system = "x86_64-linux";
       sshPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOpObx836qcRYbuzuuqa85anQIaujQJOUigSaMLxiTHR zach@omarchy";
+      homeRepo = true;
     };
     "omni" = {
       system = "aarch64-linux";

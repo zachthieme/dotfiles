@@ -118,6 +118,7 @@ All host metadata lives in `hosts/definitions.nix`:
     # packageProfile = "full";  # Optional: "core", "core+dev", or "full" (default)
     # allowFlakeUpdate = true;  # Optional: false blocks install.sh -f (prod-like hosts)
     # transcribeVoiceMemos = false;  # Optional: Voice Memos transcription agent, macOS only
+    # homeRepo = false;  # Optional: clone the home repo and link its Claude Code skills
     # vcs = { name = "..."; email = "..."; };  # Optional: override default identity
   };
   # ... more hosts
@@ -137,6 +138,7 @@ All host metadata lives in `hosts/definitions.nix`:
 - `packages`: Host-specific additional packages (default: `[ ]`)
 - `brews`: Host-specific Homebrew formulae, macOS only (default: `[ ]`). Merged by the Darwin builder with the shared list in `system/darwin.nix` and the context list in `contexts/system/`
 - `transcribeVoiceMemos`: Run the local Voice Memos transcription agent (default: `false`; macOS only, enabled on MacMini). See "Voice Memo Transcription" below.
+- `homeRepo`: Clone the private home repo and set it up (default: `false`; enabled on cortex, MacMini and omarchy). See "Home Repo" below.
 
 The `isWork` flag selects which context modules to load. Add packages here rather than scattering conditionals throughout modules.
 
@@ -184,6 +186,15 @@ Fish functions live as real `.fish` files in `config/fish/functions/` (macOS-onl
 - **Bump `version` in the mod's `plugin.json` for edits to land.** Claude Code runs installed mods from a per-version cache, so the next switch runs `claude plugin update` only when the folder's version differs from the installed one; then restart claude. Iterate on a mod in a dev-mods folder or with `claude --plugin-dir claude/plugins/<mod>` first.
 - Already-installed plugins are only updated, never re-enabled, so `claude plugin disable` sticks across switches.
 - `$.store` data (e.g. next-steps' lists) is per machine; it does not sync.
+
+### Home Repo
+
+On hosts with `homeRepo = true`, `home-manager/programs/home-repo.nix` clones `zachthieme/home` to `~/code/home` if it's missing, then runs its `make setup`, which links its Claude Code skills into `~/.claude/skills` and turns on its git hook.
+
+- **Needs a `gh` login**: the repo is private. Without one the switch warns and carries on; run `gh auth login` and switch again.
+- **Never pulls**: an existing clone is only set up again, so update it with `git pull`.
+- **Opt-in per host**: leave it off servers and work machines. This repo is public, so don't describe the home repo's contents here.
+- `gitleaks`, which its hook needs, is in the core packages.
 
 ### Voice Memo Transcription
 
